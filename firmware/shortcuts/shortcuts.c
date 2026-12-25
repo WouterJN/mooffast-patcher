@@ -7,15 +7,18 @@ typedef struct {
   uint8_t drive;        /* 0 off, 1 walk assist, 2 thumb throttle */
   uint8_t boost2;       /* double press boost: 0 stock, 1 bell, 2 flash */
   uint8_t horn2;        /* double press horn:  0 stock, 1 bell, 2 flash */
-  uint8_t limit4;       /* four presses toggle the stock top speed: 0 off, 1 boost, 2 horn */
+  uint8_t limit4;       /* toggles the stock top speed: 0 off, 1 four presses boost, 2 four presses horn, 3 the sequence */
   uint16_t cap[4];      /* stock top speed per region, 0.1 km/h */
   uint8_t boost3;       /* triple press boost: 0 stock, 1 bell, 2 flash */
   uint8_t horn3;        /* triple press horn:  0 stock, 1 bell, 2 flash */
+  uint8_t seq_len;      /* presses in the sequence, 1-8 */
+  uint8_t seq;          /* bit n is press n: 0 boost, 1 horn */
 } cfg_t;
-__attribute__((section(".cfg"), used)) const volatile cfg_t mf_cfg = { 0, 0, 0, 0, { 275, 320, 265, 380 }, 0, 0 };
+__attribute__((section(".cfg"), used)) const volatile cfg_t mf_cfg = { 0, 0, 0, 0, { 275, 320, 265, 380 }, 0, 0, 0, 0 };
 
 #define TAP_MS      500u   /* a press this long is a hold, the stock limit */
 #define GAP_MS      400u   /* longest pause between presses of one series */
+#define SEQ_GAP_MS  700u   /* the same for the sequence, which can change buttons */
 #define DEBOUNCE_MS 20u
 #define SETTLE_MS   500u   /* zero output after a stop; the motor needs 300 ms to forget the pedalling */
 #define REPEAT_MS   100u
@@ -66,6 +69,8 @@ typedef struct {
   uint32_t magic, last, t_mode, t_send, t_move, t_flash;
   btn_t horn, boost;
   uint8_t mode, blocked, flash, idle, riding, limit, limit_inv;
+  uint8_t seq_n, seq_ok;  /* presses since the last pause, and whether all of them fit the sequence */
+  uint32_t t_seq;
 } ram_t;
 #define R           (*(volatile ram_t *)0x2004fe00)
 #define MAGIC       0x4d465344u
@@ -78,14 +83,15 @@ static void motor_zero(void) {
   SEND(0x15, 4, z, 0);
 }
 
-static int limited(void) { return mf_cfg.limit4 && R.limit == 1 && R.limit_inv == 0xfe; }
+/* Limited unless the RAM holds a valid "unlocked": lost or damaged memory after a reset never unlocks the bike. */
+static int limited(void) { return mf_cfg.limit4 && !(R.magic == MAGIC && R.limit == 0 && R.limit_inv == 0xff); }
 
 static void init(uint32_t now) {
   uint8_t keep = R.limit, inv = R.limit_inv;
   int known = R.magic == MAGIC && (uint8_t)(keep ^ inv) == 0xff && keep <= 1;
   volatile uint32_t *p = (volatile uint32_t *)&R;
   for (unsigned i = 0; i < sizeof(ram_t) / 4; i++) p[i] = 0;
-  R.limit = known ? keep : 0;
+  R.limit = known ? keep : 1;
   R.limit_inv = (uint8_t)~R.limit;
   /* a button that is already held does not count until it is released */
   R.horn.raw = R.boost.raw = R.horn.down = R.boost.down = 1;
@@ -145,6 +151,35 @@ static void presses(uint8_t *c, volatile btn_t *b, int released, unsigned twice,
   else if (n == 2) act(c, twice, now);
 }
 
+static int seq_next(unsigned horn) {
+  return R.seq_ok && R.seq_n < mf_cfg.seq_len && (mf_cfg.seq >> R.seq_n & 1) == horn;
+}
+
+static int seq_soon(uint32_t t) { return R.seq_n && (int32_t)(t - R.t_seq) < (int32_t)SEQ_GAP_MS; }
+
+/* One short press. It has to fit from the first press after a pause, so extra presses never complete the sequence. */
+static void seq_press(volatile btn_t *b, unsigned horn) {
+  if (!seq_soon(b->t_down)) { R.seq_n = 0; R.seq_ok = 1; }
+  R.seq_ok = (uint8_t)seq_next(horn);
+  if (R.seq_n < 200) R.seq_n++;
+  R.t_seq = b->t_up;
+  if (!R.seq_ok || R.seq_n != mf_cfg.seq_len) return;
+  R.seq_ok = 0;
+  R.horn.taps = R.boost.taps = 0;   /* its presses are no double or triple press */
+  toggle_limit();
+}
+
+static int held(volatile btn_t *b, uint32_t now) { return b->down && now - b->t_down >= TAP_MS; }
+
+/* Returns 1 while the presses so far may still become the sequence: double and triple presses wait for that. */
+static int sequence(int h, int b, int boost_free, uint32_t now) {
+  if (mf_cfg.limit4 != 3) return 0;
+  if (held(&R.horn, now) || held(&R.boost, now) || (!boost_free && R.boost.down)) R.seq_n = 0;
+  if (b && boost_free) seq_press(&R.boost, 0);
+  if (h) seq_press(&R.horn, 1);
+  return R.seq_n && R.seq_ok && (seq_soon(now) || R.horn.down || R.boost.down);
+}
+
 static unsigned speed(uint8_t *c) {
   unsigned mean = U16(c, 0x3ca), last = U16(c, 0x3c8);
   last = last > 5 ? last - 5 : 0;
@@ -199,7 +234,7 @@ void mf_tick(void) {
   int h = track(&R.horn, horn, now), b = track(&R.boost, boost, now);
   if (!riding) {
     R.flash = 0;
-    R.horn.taps = R.boost.taps = 0;
+    R.horn.taps = R.boost.taps = 0; R.seq_n = 0;
     if (R.riding && mf_cfg.drive) motor_zero();
     R.riding = 0; R.mode = OFF; R.blocked = R.boost.down;
     return;
@@ -208,9 +243,13 @@ void mf_tick(void) {
   /* the horn press that completes a shortcut gets the chosen action instead of its own bell */
   if (EVENTS[0] == 1 && R.horn.series && R.horn.t_down - R.horn.t_up < 0x80000000u &&
       ((R.horn.taps == 1 && mf_cfg.horn2) || (R.horn.taps == 2 && mf_cfg.horn3))) CLEAR(1);
-  presses(c, &R.horn, h, mf_cfg.horn2, mf_cfg.horn3, mf_cfg.limit4 == 2, now);
-  if (!U8(c, 0x108) && !LEVEL_MENU && R.mode != DRIVE) presses(c, &R.boost, b, mf_cfg.boost2, mf_cfg.boost3, mf_cfg.limit4 == 1, now);
-  else R.boost.taps = 0;
+  if (EVENTS[0] == 1 && mf_cfg.limit4 == 3 && R.horn.t_down - R.horn.t_up < 0x80000000u && R.seq_n + 1 == mf_cfg.seq_len &&
+      seq_next(1) && seq_soon(R.horn.t_down)) CLEAR(1);
+  int boost_free = !U8(c, 0x108) && !LEVEL_MENU && R.mode != DRIVE;
+  int wait = sequence(h, b, boost_free, now);
+  if (!wait) presses(c, &R.horn, h, mf_cfg.horn2, mf_cfg.horn3, mf_cfg.limit4 == 2, now);
+  if (!boost_free) R.boost.taps = 0;
+  else if (!wait) presses(c, &R.boost, b, mf_cfg.boost2, mf_cfg.boost3, mf_cfg.limit4 == 1, now);
   flash(c, now);
   if (mf_cfg.drive) drive(c, boost, now);
 }
@@ -233,14 +272,14 @@ unsigned mf_send(unsigned id, unsigned len, uint16_t *p, unsigned flag) {
       else if (R.idle == 0) send_options(0);
       R.idle = R.idle >= 4 ? 0 : R.idle + 1;
     }
-    unsigned region = U8(c, 0x109);
-    if (limited() && region <= 3 && p[1] > mf_cfg.cap[region]) p[1] = mf_cfg.cap[region];
   }
+  unsigned region = U8(c, 0x109);
+  if (limited() && region <= 3 && p[1] > mf_cfg.cap[region]) p[1] = mf_cfg.cap[region];
   return SEND(id, len, p, flag);
 }
 
 /* Replaces the call that queues the field current: none at the stock top speed. */
 unsigned mf_field(unsigned id, unsigned len, uint16_t *p, unsigned flag) {
-  if (R.magic == MAGIC && limited()) p[0] = FIELD_OFF;
+  if (limited()) p[0] = FIELD_OFF;
   return SEND(id, len, p, flag);
 }
