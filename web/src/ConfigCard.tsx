@@ -368,7 +368,7 @@ function SequenceEditor({ value, onChange }: { value: Press[]; onChange: (v: Pre
   return (
     <div className="sequence">
       <div className="sequence-presses" role="group" aria-label={t('Limit off: your sequence')}>
-        {seq.map((p, i) => <span key={i} className={`press ${p}`}>{name(p)}</span>)}
+        {seq.map((p, i) => <span key={i} className="press"><small>{i + 1}</small>{name(p)}</span>)}
         {Array.from({ length: Math.max(0, SEQUENCE_MIN - seq.length) }, (_, i) => <span key={`e${i}`} className="press empty">?</span>)}
       </div>
       <div className="sequence-edit">
