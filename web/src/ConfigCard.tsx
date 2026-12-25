@@ -8,6 +8,7 @@ import { t, tx } from './i18n.ts'
 
 export interface Pt { kmh: number; pct: number }
 type Region = 'EU' | 'US'
+type Press = 'boost' | 'horn'
 type PressAction = 'off' | 'bell' | 'flash'
 export interface Config {
   regions: Record<Region, { pct: number[]; curves: (Pt[] | null)[] }>
@@ -16,7 +17,7 @@ export interface Config {
   gears: { off: number[] }
   restrict: boolean
   drive: 'off' | 'walk' | 'throttle'
-  shortcuts: { boostDouble: PressAction; hornDouble: PressAction; boostTriple: PressAction; hornTriple: PressAction; limit: 'off' | 'boost' | 'horn'; swap: boolean }
+  shortcuts: { boostDouble: PressAction; hornDouble: PressAction; boostTriple: PressAction; hornTriple: PressAction; limit: 'off' | 'boost' | 'horn' | 'sequence'; sequence: Press[]; swap: boolean }
 }
 interface Defaults { config: Config; removableGears: number[]; stockPedal: Config['motor']; pedalRange: { start: [number, number]; full: [number, number] }; pedalWindows: number[] }
 export interface Profile { id: number; name: string; config: Config; updatedAt: number }
@@ -355,6 +356,33 @@ function Choice<T extends string>({ value, options, label, disabled, onChange }:
   )
 }
 
+const SEQUENCE_MIN = 4, SEQUENCE_MAX = 8
+
+/* Only a complete sequence is saved: while it is too short, the last complete one stays. */
+function SequenceEditor({ value, onChange }: { value: Press[]; onChange: (v: Press[]) => void }) {
+  const [seq, setSeq] = useState(value)
+  const saved = value.join()
+  useEffect(() => setSeq(saved.split(',') as Press[]), [saved])
+  const set = (v: Press[]): void => { setSeq(v); if (v.length >= SEQUENCE_MIN) onChange(v) }
+  const name = (p: Press): string => p === 'boost' ? t('Boost') : t('Horn')
+  return (
+    <div className="sequence">
+      <div className="sequence-presses" role="group" aria-label={t('Button sequence')}>
+        {seq.map((p, i) => <span key={i} className={`press ${p}`}>{name(p)}</span>)}
+        {Array.from({ length: Math.max(0, SEQUENCE_MIN - seq.length) }, (_, i) => <span key={`e${i}`} className="press empty">?</span>)}
+      </div>
+      <div className="sequence-edit">
+        {(['boost', 'horn'] as const).map((p) => (
+          <Button key={p} kind="ghost" small disabled={seq.length >= SEQUENCE_MAX} onClick={() => set([...seq, p])}>+ {name(p)}</Button>
+        ))}
+        <Button kind="ghost" small disabled={!seq.length} onClick={() => set(seq.slice(0, -1))}>{t('Remove last')}</Button>
+        <Button kind="ghost" small disabled={!seq.length} onClick={() => set([])}>{t('Clear')}</Button>
+      </div>
+      {seq.length < SEQUENCE_MIN && <p className="bad-text">{t('Not saved yet: a sequence needs at least 4 presses.')}</p>}
+    </div>
+  )
+}
+
 function ShortcutsTab({ cfg, edit }: { cfg: Config; edit: (f: (c: Config) => void) => void }) {
   const s = cfg.shortcuts
   const actions: [PressAction, string][] = [['off', t('Off')], ['bell', t('Ring bell')], ['flash', t('Flash lights')]]
@@ -376,12 +404,18 @@ function ShortcutsTab({ cfg, edit }: { cfg: Config; edit: (f: (c: Config) => voi
         help={t('Flash lights replaces the bell of the third press. While this is on, a double press on the horn reacts a moment later.')}>
         <Choice label={t('Triple press horn')} value={s.hornTriple} options={actions} onChange={(v) => edit((c) => { c.shortcuts.hornTriple = v })} />
       </SettingRow>
-      <SettingRow title={t('Four quick presses')}
-        sub={cfg.restrict ? t('Not needed: Restrict speed is on in the MISC tab.') : t('Quick restrict/derestrict top speeds, pick a button.')}
-        help={t('Restricted keeps the stock top speed at every assist level and curve, also with boost. A beep confirms each switch. The bike remembers it while it sleeps, and starts unrestricted after a reset. A double or triple press on the same button reacts a moment later.')}>
-        <Choice label={t('Four quick presses')} value={cfg.restrict ? 'off' : s.limit} disabled={cfg.restrict}
-          options={[['off', t('Off')], ['boost', t('Boost')], ['horn', t('Horn')]]} onChange={(v) => edit((c) => { c.shortcuts.limit = v })} />
+      <SettingRow title={t('Speed limit switch')}
+        sub={cfg.restrict ? t('Not needed: Restrict speed is on in the MISC tab.') : t('Quick restrict/derestrict top speeds: press one button four times, or use your own sequence.')}
+        help={t('Restricted keeps the stock top speed at every assist level and curve, also with boost. A beep confirms each switch. The bike remembers it while it sleeps, and starts restricted if a reset clears its memory. A double or triple press on the same button reacts a moment later.')}>
+        <Choice label={t('Speed limit switch')} value={cfg.restrict ? 'off' : s.limit} disabled={cfg.restrict}
+          options={[['off', t('Off')], ['boost', t('Boost ×4')], ['horn', t('Horn ×4')], ['sequence', t('Sequence')]]} onChange={(v) => edit((c) => { c.shortcuts.limit = v })} />
       </SettingRow>
+      {s.limit === 'sequence' && !cfg.restrict && (
+        <SettingRow title={t('Button sequence')} sub={t('4 to 8 short presses, each within 0.7 seconds of the last. The same sequence turns the limit on and off.')}
+          help={t('Start after a short pause: a wrong or extra press means starting again. Boost only counts while the bike shifts automatically. Boost and the bell still work during the sequence, except for the bell of a last horn press.')}>
+          <SequenceEditor value={s.sequence} onChange={(v) => edit((c) => { c.shortcuts.sequence = v })} />
+        </SettingRow>
+      )}
       <SettingRow title={t('Swap horn and boost')} sub={t('For bikes with the button cables connected the wrong way round.')}>
         <Toggle on={s.swap} label={t('Swap horn and boost')} onChange={(v) => edit((c) => { c.shortcuts.swap = v })} />
       </SettingRow>
