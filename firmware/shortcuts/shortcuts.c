@@ -7,7 +7,8 @@ typedef struct {
   uint8_t drive;        /* 0 off, 1 walk assist, 2 thumb throttle */
   uint8_t boost2;       /* double press boost: 0 stock, 1 bell, 2 flash */
   uint8_t horn2;        /* double press horn:  0 stock, 1 bell, 2 flash */
-  uint8_t limit4;       /* toggles the stock top speed: 0 off, 1 four presses boost, 2 four presses horn, 3 the sequence */
+  uint8_t limit4;       /* the stock top speed: 0 off, 1 four presses boost toggle it, 2 four presses horn toggle it,
+                           3 four presses boost turn it on, 4 four presses horn turn it on, the sequence turns it off */
   uint16_t cap[4];      /* stock top speed per region, 0.1 km/h */
   uint8_t boost3;       /* triple press boost: 0 stock, 1 bell, 2 flash */
   uint8_t horn3;        /* triple press horn:  0 stock, 1 bell, 2 flash */
@@ -134,11 +135,18 @@ static void flash(uint8_t *c, uint32_t now) {
   LAMP0(v); LAMP1(v); LAMP2(v);
 }
 
-static void toggle_limit(void) {
-  R.limit = !R.limit; R.limit_inv = (uint8_t)~R.limit;
+static void set_limit(unsigned on) {
+  R.limit = on != 0; R.limit_inv = (uint8_t)~R.limit;
   FIELD_LAST = 0;          /* send the field current again */
   LAST_BOOST = 0xff;       /* and the speed cap */
   SOUND(R.limit ? 2 : 3);
+}
+
+/* With a sequence four presses only ever turn the limit on. Presses that follow at once do not start the sequence. */
+static void four_presses(uint32_t now) {
+  if (mf_cfg.limit4 < 3) { set_limit(!R.limit); return; }
+  set_limit(1);
+  R.seq_n = 1; R.seq_ok = 0; R.t_seq = now;
 }
 
 /* The highest count in use acts on its release, a lower one once no further press follows. */
@@ -146,7 +154,7 @@ static void presses(uint8_t *c, volatile btn_t *b, int released, unsigned twice,
   unsigned n = b->taps, most = four ? 4 : thrice ? 3 : twice ? 2 : 0;
   if (!(released && n && n == most) && (b->down || b->raw || !n || now - b->t_up < GAP_MS)) return;
   b->taps = 0;
-  if (n == 4 && four) toggle_limit();
+  if (n == 4 && four) four_presses(now);
   else if (n == 3) act(c, thrice, now);
   else if (n == 2) act(c, twice, now);
 }
@@ -166,14 +174,14 @@ static void seq_press(volatile btn_t *b, unsigned horn) {
   if (!R.seq_ok || R.seq_n != mf_cfg.seq_len) return;
   R.seq_ok = 0;
   R.horn.taps = R.boost.taps = 0;   /* its presses are no double or triple press */
-  toggle_limit();
+  set_limit(0);
 }
 
 static int held(volatile btn_t *b, uint32_t now) { return b->down && now - b->t_down >= TAP_MS; }
 
 /* Returns 1 while the presses so far may still become the sequence: double and triple presses wait for that. */
 static int sequence(int h, int b, int boost_free, uint32_t now) {
-  if (mf_cfg.limit4 != 3) return 0;
+  if (mf_cfg.limit4 < 3 || !limited()) return 0;
   if (held(&R.horn, now) || held(&R.boost, now) || (!boost_free && R.boost.down)) R.seq_n = 0;
   if (b && boost_free) seq_press(&R.boost, 0);
   if (h) seq_press(&R.horn, 1);
@@ -243,13 +251,13 @@ void mf_tick(void) {
   /* the horn press that completes a shortcut gets the chosen action instead of its own bell */
   if (EVENTS[0] == 1 && R.horn.series && R.horn.t_down - R.horn.t_up < 0x80000000u &&
       ((R.horn.taps == 1 && mf_cfg.horn2) || (R.horn.taps == 2 && mf_cfg.horn3))) CLEAR(1);
-  if (EVENTS[0] == 1 && mf_cfg.limit4 == 3 && R.horn.t_down - R.horn.t_up < 0x80000000u && R.seq_n + 1 == mf_cfg.seq_len &&
+  if (EVENTS[0] == 1 && mf_cfg.limit4 >= 3 && R.horn.t_down - R.horn.t_up < 0x80000000u && R.seq_n + 1 == mf_cfg.seq_len &&
       seq_next(1) && seq_soon(R.horn.t_down)) CLEAR(1);
   int boost_free = !U8(c, 0x108) && !LEVEL_MENU && R.mode != DRIVE;
   int wait = sequence(h, b, boost_free, now);
-  if (!wait) presses(c, &R.horn, h, mf_cfg.horn2, mf_cfg.horn3, mf_cfg.limit4 == 2, now);
+  if (!wait) presses(c, &R.horn, h, mf_cfg.horn2, mf_cfg.horn3, mf_cfg.limit4 == 2 || mf_cfg.limit4 == 4, now);
   if (!boost_free) R.boost.taps = 0;
-  else if (!wait) presses(c, &R.boost, b, mf_cfg.boost2, mf_cfg.boost3, mf_cfg.limit4 == 1, now);
+  else if (!wait) presses(c, &R.boost, b, mf_cfg.boost2, mf_cfg.boost3, mf_cfg.limit4 == 1 || mf_cfg.limit4 == 3, now);
   flash(c, now);
   if (mf_cfg.drive) drive(c, boost, now);
 }
