@@ -424,7 +424,7 @@ button.row-in:hover .chev { transform: translateX(3px); color: var(--text); }
 .sequence { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 .sequence-presses, .sequence-edit { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .press { padding: 5px 11px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--panel-2); font-size: 13px; }
-.press.horn { background: var(--text); border-color: var(--text); color: var(--bg-2); }
+.press small { margin-right: 5px; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
 .press.empty { border-style: dashed; background: none; color: var(--faint); }
 .setting .sequence .bad-text { color: var(--accent); font-size: 13px; margin: 0; }
 .settings-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0 4px; font-size: 12.5px; }
