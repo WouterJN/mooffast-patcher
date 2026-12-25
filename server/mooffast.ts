@@ -87,8 +87,9 @@ export type PressAction = (typeof PRESS_ACTIONS)[number]
 export const LIMIT_BUTTONS = ['off', 'boost', 'horn', 'sequence'] as const
 export type LimitButton = (typeof LIMIT_BUTTONS)[number]
 export type Press = 'boost' | 'horn'
+export const PRESSES: readonly Press[] = ['horn', 'boost']
 export const SEQUENCE_LENGTH = [4, 8] as const
-export interface Shortcuts { boostDouble: PressAction; hornDouble: PressAction; boostTriple: PressAction; hornTriple: PressAction; limit: LimitButton; sequence: Press[]; swap: boolean }
+export interface Shortcuts { boostDouble: PressAction; hornDouble: PressAction; boostTriple: PressAction; hornTriple: PressAction; limit: LimitButton; limitOn: Press; sequence: Press[]; swap: boolean }
 
 export function defaultConfig(): MooffastConfig {
   return {
@@ -101,7 +102,7 @@ export function defaultConfig(): MooffastConfig {
     gears: { off: [] },
     restrict: false,
     drive: 'off',
-    shortcuts: { boostDouble: 'off', hornDouble: 'off', boostTriple: 'off', hornTriple: 'off', limit: 'off', sequence: ['boost', 'boost', 'horn', 'horn', 'horn'], swap: false },
+    shortcuts: { boostDouble: 'off', hornDouble: 'off', boostTriple: 'off', hornTriple: 'off', limit: 'off', limitOn: 'horn', sequence: ['boost', 'boost', 'horn', 'horn', 'horn'], swap: false },
   }
 }
 
@@ -170,6 +171,7 @@ export function cleanConfig(j: any): MooffastConfig {
     boostTriple: pick(PRESS_ACTIONS, s?.boostTriple, 'triple press boost'),
     hornTriple: pick(PRESS_ACTIONS, s?.hornTriple, 'triple press horn'),
     limit: pick(LIMIT_BUTTONS, s?.limit, 'four presses'),
+    limitOn: pick(PRESSES, s?.limitOn, 'turning the speed limit on'),
     sequence: cleanSequence(s?.sequence, d.shortcuts.sequence),
     swap: s?.swap === true,
   }
@@ -287,7 +289,8 @@ export function applyShortcuts(d: Buffer, m: Pick<MooffastConfig, 'drive' | 'sho
   }
   const drive = DRIVES.indexOf(m.drive), boost2 = PRESS_ACTIONS.indexOf(m.shortcuts.boostDouble), horn2 = PRESS_ACTIONS.indexOf(m.shortcuts.hornDouble)
   const boost3 = PRESS_ACTIONS.indexOf(m.shortcuts.boostTriple), horn3 = PRESS_ACTIONS.indexOf(m.shortcuts.hornTriple)
-  const limit = m.restrict ? 0 : LIMIT_BUTTONS.indexOf(m.shortcuts.limit)
+  const mode = LIMIT_BUTTONS.indexOf(m.shortcuts.limit)
+  const limit = m.restrict ? 0 : m.shortcuts.limit === 'sequence' && m.shortcuts.limitOn === 'horn' ? mode + 1 : mode
   if (Math.min(drive, boost2, horn2, boost3, horn3, limit) < 0) throw new Error('Unknown button setting')
   if (!drive && !boost2 && !horn2 && !boost3 && !horn3 && !limit) return out
   const M = SHORTCUTS_MODULE, sym = M.symbols
