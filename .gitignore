@@ -1,0 +1,8 @@
+node_modules/
+web/dist/
+web/site/
+.wrangler/
+data/
+*.log
+.DS_Store
+firmware/stock/

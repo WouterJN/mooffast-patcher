@@ -1,0 +1,254 @@
+{
+ "format": 2,
+ "base": 134348800,
+ "mainware": {
+  "stockSha256": "c6fc600f0bd30269c0e87813fbd9f0a12a99e6d2b4510bdccf96fab584aa5dcc",
+  "stockEnd": 134544584,
+  "order": [
+   "offroad",
+   "threeSpeed",
+   "lights",
+   "shifterFix",
+   "fieldWeakening",
+   "curves"
+  ],
+  "features": {
+   "offroad": {
+    "sites": [
+     {
+      "addr": 134348840,
+      "stock": "ffffffffffffffffffffffffffffffffffffffffffff",
+      "on": "013397f80921032a01d1052b00e0042b88bf00237047"
+     },
+     {
+      "addr": 134381490,
+      "stock": "0133dbb2042b88bf0023",
+      "on": "0149884701e029000208"
+     },
+     {
+      "addr": 134457290,
+      "stock": "042b",
+      "on": "052b"
+     },
+     {
+      "addr": 134457462,
+      "stock": "022b",
+      "on": "032b"
+     },
+     {
+      "addr": 134475520,
+      "stock": "08bf84f80991",
+      "on": "00bf00bf00bf"
+     },
+     {
+      "addr": 134475530,
+      "stock": "042b",
+      "on": "052b"
+     }
+    ]
+   },
+   "threeSpeed": {
+    "sites": [
+     {
+      "addr": 134453476,
+      "stock": "01",
+      "on": "02"
+     },
+     {
+      "addr": 134453600,
+      "stock": "01",
+      "on": "02"
+     },
+     {
+      "addr": 134453616,
+      "stock": "01",
+      "on": "02"
+     },
+     {
+      "addr": 134454040,
+      "stock": "7ff65cad",
+      "on": "00bf00bf"
+     },
+     {
+      "addr": 134454066,
+      "stock": "b3f82631",
+      "on": "002300bf"
+     },
+     {
+      "addr": 134454116,
+      "stock": "b3f82611",
+      "on": "002100bf"
+     },
+     {
+      "addr": 134454178,
+      "stock": "b4f82621",
+      "on": "002200bf"
+     },
+     {
+      "addr": 134454186,
+      "stock": "01",
+      "on": "02"
+     },
+     {
+      "addr": 134454266,
+      "stock": "01",
+      "on": "02"
+     },
+     {
+      "addr": 134457914,
+      "stock": "013b03",
+      "on": "023b02"
+     }
+    ]
+   },
+   "lights": {
+    "sites": [
+     {
+      "addr": 134414558,
+      "stock": "6423a381",
+      "on": "eff7dfff"
+     },
+     {
+      "addr": 134414714,
+      "stock": "0023b0e7",
+      "on": "eff7a1bf"
+     },
+     {
+      "addr": 134348992,
+      "stock": "ffffffffffffffffffffffff",
+      "on": "0023a381004b1847eb000308"
+     }
+    ],
+    "module": {
+     "addr": 134348960,
+     "bytes": "02b50649098849080223282903d32323782900d36423a38102bd00bfca0d0020",
+     "appended": false
+    }
+   },
+   "shifterFix": {
+    "sites": [
+     {
+      "addr": 134453926,
+      "stock": "b4f93235",
+      "on": "16f089f9"
+     }
+    ],
+    "module": {
+     "addr": 134544828,
+     "bytes": "07b5b4f932356bb3ff2b2bd01848194a1278934223d00178ff2938bf01310170b4f8ca23c2b902291cd38178d1b901218170e1f7adfe104b1b6810489847104840f220610180142141800121818080f88410e2f71dff05e00021817002e0002101708170bde80740b4f932357047000000fd04200c0100208c3400206115040810fd0420",
+     "appended": true
+    }
+   },
+   "fieldWeakening": {
+    "sites": [
+     {
+      "addr": 134383398,
+      "stock": "794bbaf80020",
+      "on": "27f08bfb14e0"
+     },
+     {
+      "addr": 134487168,
+      "stock": "2c01",
+      "on": "1801"
+     }
+    ],
+    "module": {
+     "addr": 134544960,
+     "bytes": "10b5114b1b684ff2000093f80921012a05d8b3f90c241e2a01db4ff296000b4c2188a2780132884201d1142a0ad32080a0800022a270221d022100231b20ecf7b5fb10bda27010bd00030020a0fd0420",
+     "appended": true
+    }
+   },
+   "curves": {
+    "sites": [
+     {
+      "addr": 134383688,
+      "stock": "354a0023",
+      "on": "27f096fb"
+     }
+    ],
+    "module": {
+     "addr": 134545272,
+     "bytes": "40f20632c2f20002baf80030b3f5617f3bd01188c9b352f806cc9cf80931022b33d0032b31d808bf02239cf8d103013804282ad89cf84511c90703d5bcf90c14132922dd03eb83031844182110a300fb01314b884ff6ff70834216d0b2f8c40a8b8804319842fbd831f804ccb3eb0c03a0eb0c0031f802cc4988a1eb0c01414391fbf3f101eb0c0313800023704700bf",
+     "appended": true
+    }
+   }
+  },
+  "lightParams": {
+   "walkPct": 134348968,
+   "walkBelow": 134348970,
+   "midPct": 134348974,
+   "midBelow": 134348976,
+   "highPct": 134348980
+  },
+  "lowBattery": 134414584,
+  "curveTable": {
+   "addr": 134545416,
+   "regions": [
+    "EU",
+    "US",
+    "OFFROAD"
+   ],
+   "levels": 5,
+   "points": 6,
+   "offPct": 65535,
+   "size": 360
+  },
+  "tables": {
+   "EU": [
+    134543672,
+    134543744
+   ],
+   "US": [
+    134543720,
+    134543840
+   ],
+   "OFFROAD": [
+    134543696,
+    134543816
+   ]
+  },
+  "jp": 134543768
+ },
+ "motorware": {
+  "stockSha256": "f67d8f7285b4b10e9b189795584d67128d8a1619920c31c14d0267c0ca24dc24",
+  "fwBlock": "9b003f000054bd1e1d76bdabbd3abda8bda0bdc2bdc31f767c020006a61e55ff020f026100be1f76410226c52fff005ca70f026300be1f76420216832fff0032a70f036500d5486f1f7658023c8a0ed094870556940063569400a756a98a1f7642021a8705561a0063561a00a756a98ea407a98a1c8705561c0063561c00a756a007a98eaca8a928ae47e19b0556a9006356a900a756a00f0c64a928cdcccc9b0556a9006356a900a756a00f07620a6fa9a000ffb00ca983056fa9a010ffb00ca983a9a000d45056a400a983a60654ff6156a500a9831f76420216a0bec5bec4be83be8abe8ebe871176be061f76400206001b521e600356ca08c294a61e003e00f0c07600f0a70f026100bea606003eff0fa61ec8025056a600ac1e008f28770556a400a9a91f767c02001e55ff021e7e00f7e64a280001259a0600",
+  "fwBlockAddr": 4150272,
+  "fwSites": [
+   {
+    "word": 4121825,
+    "stock": 11080,
+    "on": 30335
+   },
+   {
+    "word": 4121826,
+    "stock": 39461,
+    "on": 21655
+   },
+   {
+    "word": 4121889,
+    "stock": 471,
+    "on": 28502
+   },
+   {
+    "word": 4157871,
+    "stock": 30239,
+    "on": 30335
+   },
+   {
+    "word": 4157872,
+    "stock": 576,
+    "on": 21504
+   }
+  ],
+  "params": {
+   "clamp": 4122312,
+   "pulses": 4137757,
+   "pulsesFull": 4137763,
+   "kickLo": 4123948,
+   "kickHi": 4123949,
+   "timeoutHi": 4137809,
+   "timeoutLo": 4137810,
+   "fwCutoff": 4150292
+  }
+ }
+}

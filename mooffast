@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+if ! command -v node >/dev/null 2>&1; then
+  echo "Mooffast Patch needs Node.js 22.18 or newer: https://nodejs.org" >&2; exit 1
+fi
+exec node --no-warnings "$(dirname "$0")/scripts/start.mjs" "$@"

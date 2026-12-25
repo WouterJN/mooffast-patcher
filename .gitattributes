@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.pck binary
+*.bin binary
+*.vmsound binary
