@@ -46,7 +46,7 @@ test('walk assist and thumb throttle: one setting, so never both', () => {
 })
 
 test('shortcuts: the chosen actions and the stock top speeds are in the image', () => {
-  const d = make((c) => { c.shortcuts = { boostDouble: 'flash', hornDouble: 'bell', boostTriple: 'bell', hornTriple: 'flash', limit: 'horn', swap: false } })
+  const d = make((c) => { c.shortcuts = { boostDouble: 'flash', hornDouble: 'bell', boostTriple: 'bell', hornTriple: 'flash', limit: 'horn', limitOn: 'horn', sequence: ['boost', 'boost', 'horn', 'horn', 'horn'], swap: false } })
   assert.deepEqual([...d.subarray(at(CFG), at(CFG) + 4)], [0, 2, 1, 2])
   assert.deepEqual([0, 1, 2, 3].map((r) => d.readUInt16LE(at(CFG) + 4 + 2 * r)), [275, 320, 265, 380])
   assert.deepEqual([...d.subarray(at(CFG) + 12, at(CFG) + 14)], [1, 2])
@@ -59,7 +59,7 @@ test('shortcuts: the chosen actions and the stock top speeds are in the image', 
 })
 
 test('shortcuts change nothing outside their own calls', () => {
-  const d = make((c) => { c.drive = 'throttle'; c.shortcuts = { boostDouble: 'flash', hornDouble: 'flash', boostTriple: 'flash', hornTriple: 'flash', limit: 'boost', swap: true } })
+  const d = make((c) => { c.drive = 'throttle'; c.shortcuts = { boostDouble: 'flash', hornDouble: 'flash', boostTriple: 'flash', hornTriple: 'flash', limit: 'boost', limitOn: 'horn', sequence: ['boost', 'boost', 'horn', 'horn', 'horn'], swap: true } })
   const allowed = new Set([HORN, BOOST, ...Object.values(SITES).flatMap((a) => [a, a + 1, a + 2, a + 3])])
   assert.deepEqual(changed(d).filter((a) => !allowed.has(a)), [])
   assert.equal(target(open, SITES.send), SEND); assert.equal(target(open, SITES.field), SEND)
@@ -67,7 +67,7 @@ test('shortcuts change nothing outside their own calls', () => {
 
 test('a config saved before the triple press existed keeps its shortcuts', () => {
   const c = cleanConfig({ shortcuts: { boostDouble: 'flash', hornDouble: 'off', limit: 'horn', swap: true } })
-  assert.deepEqual(c.shortcuts, { boostDouble: 'flash', hornDouble: 'off', boostTriple: 'off', hornTriple: 'off', limit: 'horn', swap: true })
+  assert.deepEqual(c.shortcuts, { boostDouble: 'flash', hornDouble: 'off', boostTriple: 'off', hornTriple: 'off', limit: 'horn', limitOn: 'horn', sequence: ['boost', 'boost', 'horn', 'horn', 'horn'], swap: true })
 })
 
 test('swapped buttons: only the two pin numbers change', () => {
@@ -80,4 +80,13 @@ test('swapped buttons: only the two pin numbers change', () => {
 test('with the speed already restricted there is nothing to switch', () => {
   const a = make((c) => { c.restrict = true }), b = make((c) => { c.restrict = true; c.shortcuts.limit = 'boost' })
   assert.ok(a.equals(b))
+})
+
+test('the speed limit sequence is in the image, press by press', () => {
+  const d = make((c) => { c.shortcuts.limit = 'sequence'; c.shortcuts.sequence = ['boost', 'boost', 'horn', 'horn', 'horn'] })
+  assert.equal(d[at(CFG) + 3], 4)
+  assert.equal(make((c) => { c.shortcuts.limit = 'sequence'; c.shortcuts.limitOn = 'boost' })[at(CFG) + 3], 3)
+  assert.deepEqual([...d.subarray(at(CFG) + 12, at(CFG) + 16)], [0, 0, 5, 0b11100])
+  assert.deepEqual(hooked(d), ['tick', 'send', 'field'])
+  assert.deepEqual([...make((c) => { c.shortcuts.limit = 'horn' }).subarray(at(CFG) + 12, at(CFG) + 16)], [0, 0, 0, 0])
 })

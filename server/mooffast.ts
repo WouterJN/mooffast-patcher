@@ -84,9 +84,12 @@ export const DRIVES = ['off', 'walk', 'throttle'] as const
 export type Drive = (typeof DRIVES)[number]
 export const PRESS_ACTIONS = ['off', 'bell', 'flash'] as const
 export type PressAction = (typeof PRESS_ACTIONS)[number]
-export const LIMIT_BUTTONS = ['off', 'boost', 'horn'] as const
+export const LIMIT_BUTTONS = ['off', 'boost', 'horn', 'sequence'] as const
 export type LimitButton = (typeof LIMIT_BUTTONS)[number]
-export interface Shortcuts { boostDouble: PressAction; hornDouble: PressAction; boostTriple: PressAction; hornTriple: PressAction; limit: LimitButton; swap: boolean }
+export type Press = 'boost' | 'horn'
+export const PRESSES: readonly Press[] = ['horn', 'boost']
+export const SEQUENCE_LENGTH = [4, 8] as const
+export interface Shortcuts { boostDouble: PressAction; hornDouble: PressAction; boostTriple: PressAction; hornTriple: PressAction; limit: LimitButton; limitOn: Press; sequence: Press[]; swap: boolean }
 
 export function defaultConfig(): MooffastConfig {
   return {
@@ -99,7 +102,7 @@ export function defaultConfig(): MooffastConfig {
     gears: { off: [] },
     restrict: false,
     drive: 'off',
-    shortcuts: { boostDouble: 'off', hornDouble: 'off', boostTriple: 'off', hornTriple: 'off', limit: 'off', swap: false },
+    shortcuts: { boostDouble: 'off', hornDouble: 'off', boostTriple: 'off', hornTriple: 'off', limit: 'off', limitOn: 'horn', sequence: ['boost', 'boost', 'horn', 'horn', 'horn'], swap: false },
   }
 }
 
@@ -114,6 +117,15 @@ function pick<T extends string>(all: readonly T[], v: unknown, what: string): T 
   if (v === undefined || v === null) return all[0]
   if (!all.includes(v as T)) throw new Error(`Unknown setting for ${what}`)
   return v as T
+}
+
+function cleanSequence(v: unknown, fb: Press[]): Press[] {
+  if (v === undefined || v === null) return fb
+  const [min, max] = SEQUENCE_LENGTH
+  if (!Array.isArray(v) || v.length < min || v.length > max || !v.every((p) => p === 'boost' || p === 'horn')) {
+    throw new Error(`The speed limit sequence needs ${min} to ${max} presses of boost or horn`)
+  }
+  return [...v]
 }
 
 export function cleanConfig(j: any): MooffastConfig {
@@ -159,6 +171,8 @@ export function cleanConfig(j: any): MooffastConfig {
     boostTriple: pick(PRESS_ACTIONS, s?.boostTriple, 'triple press boost'),
     hornTriple: pick(PRESS_ACTIONS, s?.hornTriple, 'triple press horn'),
     limit: pick(LIMIT_BUTTONS, s?.limit, 'four presses'),
+    limitOn: pick(PRESSES, s?.limitOn, 'turning the speed limit on'),
+    sequence: cleanSequence(s?.sequence, d.shortcuts.sequence),
     swap: s?.swap === true,
   }
   return c
@@ -275,7 +289,8 @@ export function applyShortcuts(d: Buffer, m: Pick<MooffastConfig, 'drive' | 'sho
   }
   const drive = DRIVES.indexOf(m.drive), boost2 = PRESS_ACTIONS.indexOf(m.shortcuts.boostDouble), horn2 = PRESS_ACTIONS.indexOf(m.shortcuts.hornDouble)
   const boost3 = PRESS_ACTIONS.indexOf(m.shortcuts.boostTriple), horn3 = PRESS_ACTIONS.indexOf(m.shortcuts.hornTriple)
-  const limit = m.restrict ? 0 : LIMIT_BUTTONS.indexOf(m.shortcuts.limit)
+  const mode = LIMIT_BUTTONS.indexOf(m.shortcuts.limit)
+  const limit = m.restrict ? 0 : m.shortcuts.limit === 'sequence' && m.shortcuts.limitOn === 'horn' ? mode + 1 : mode
   if (Math.min(drive, boost2, horn2, boost3, horn3, limit) < 0) throw new Error('Unknown button setting')
   if (!drive && !boost2 && !horn2 && !boost3 && !horn3 && !limit) return out
   const M = SHORTCUTS_MODULE, sym = M.symbols
@@ -284,7 +299,9 @@ export function applyShortcuts(d: Buffer, m: Pick<MooffastConfig, 'drive' | 'sho
   if (out.subarray(at(M.addr), end).some((x) => x !== 0xff)) throw new Error('the shortcuts module would overlap the image')
   Buffer.from(M.bytes, 'hex').copy(out, at(M.addr))
   Buffer.from([drive, boost2, horn2, limit]).copy(out, at(sym.mf_cfg))
-  Buffer.from([boost3, horn3]).copy(out, at(sym.mf_cfg) + 12)
+  const seq = m.shortcuts.limit === 'sequence' ? cleanSequence(m.shortcuts.sequence, []) : []
+  const bits = seq.reduce((v, p, i) => v | (p === 'horn' ? 1 << i : 0), 0)
+  Buffer.from([boost3, horn3, seq.length, bits]).copy(out, at(sym.mf_cfg) + 12)
   const call = (addr: number, stock: string, to: number): void => site(addr, stock, branch(addr, to, true))
   call(0x080321da, 'faf7e5fc', sym.mf_tick)
   if (drive) {
